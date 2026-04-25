@@ -1,0 +1,561 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>UM Restaurant Finder</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --green:  #005030;
+      --orange: #f47321;
+      --light:  #fdf6ee;
+      --card:   #ffffff;
+      --text:   #1a1a1a;
+      --muted:  #666;
+    }
+
+    body {
+      font-family: 'Segoe UI', system-ui, sans-serif;
+      background: var(--light);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+    }
+
+    .screen {
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+      max-width: 540px;
+      width: 100%;
+      animation: fadeUp 0.35s ease;
+    }
+
+    .screen.active { display: flex; }
+
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(18px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+
+    /* ── Welcome ── */
+    .logo {
+      width: 72px; height: 72px;
+      background: var(--green);
+      border-radius: 50%;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 2rem;
+      margin-bottom: 20px;
+      box-shadow: 0 4px 20px rgba(0,80,48,.25);
+    }
+
+    h1 {
+      font-size: 1.9rem;
+      color: var(--green);
+      line-height: 1.2;
+      margin-bottom: 10px;
+    }
+
+    .subtitle {
+      color: var(--muted);
+      font-size: 1rem;
+      margin-bottom: 32px;
+      line-height: 1.5;
+    }
+
+    /* ── Progress bar ── */
+    .progress-wrap {
+      width: 100%;
+      margin-bottom: 28px;
+    }
+
+    .progress-label {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.78rem;
+      color: var(--muted);
+      margin-bottom: 6px;
+    }
+
+    .progress-bar {
+      height: 5px;
+      background: #ddd;
+      border-radius: 99px;
+      overflow: hidden;
+    }
+
+    .progress-fill {
+      height: 100%;
+      background: var(--orange);
+      border-radius: 99px;
+      transition: width 0.4s ease;
+    }
+
+    /* ── Question ── */
+    .question {
+      font-size: 1.35rem;
+      font-weight: 700;
+      color: var(--green);
+      margin-bottom: 8px;
+    }
+
+    .question-hint {
+      font-size: 0.88rem;
+      color: var(--muted);
+      margin-bottom: 24px;
+    }
+
+    .options {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      width: 100%;
+      margin-bottom: 8px;
+    }
+
+    .option {
+      background: var(--card);
+      border: 2px solid #e0e0e0;
+      border-radius: 14px;
+      padding: 18px 14px;
+      cursor: pointer;
+      transition: border-color 0.15s, transform 0.12s, box-shadow 0.15s;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .option:hover {
+      border-color: var(--orange);
+      transform: translateY(-2px);
+      box-shadow: 0 6px 18px rgba(244,115,33,.15);
+    }
+
+    .option.selected {
+      border-color: var(--green);
+      background: #f0f8f4;
+    }
+
+    .option .emoji { font-size: 1.9rem; }
+    .option .label { font-size: 0.88rem; font-weight: 600; color: var(--text); }
+
+    /* ── Buttons ── */
+    .btn {
+      padding: 13px 36px;
+      border-radius: 99px;
+      border: none;
+      font-size: 1rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: transform 0.12s, box-shadow 0.12s;
+      letter-spacing: 0.3px;
+    }
+
+    .btn:hover { transform: translateY(-2px); box-shadow: 0 6px 18px rgba(0,0,0,.15); }
+    .btn:active { transform: none; }
+
+    .btn-primary { background: var(--green); color: #fff; }
+    .btn-next    { background: var(--orange); color: #fff; width: 100%; margin-top: 16px; }
+    .btn-next:disabled { background: #ccc; cursor: default; transform: none; box-shadow: none; }
+    .btn-restart { background: var(--green); color: #fff; margin-top: 16px; }
+
+    /* ── Loader ── */
+    #screen-loading .spinner {
+      width: 52px; height: 52px;
+      border: 4px solid #ddd;
+      border-top-color: var(--orange);
+      border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+      margin-bottom: 20px;
+    }
+
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    .loading-text {
+      font-size: 1.1rem;
+      color: var(--muted);
+    }
+
+    /* ── Result card ── */
+    .result-card {
+      background: var(--card);
+      border-radius: 20px;
+      padding: 28px 24px;
+      box-shadow: 0 8px 40px rgba(0,80,48,.12);
+      width: 100%;
+      text-align: left;
+      margin-bottom: 16px;
+    }
+
+    .result-tag {
+      display: inline-block;
+      background: var(--orange);
+      color: #fff;
+      font-size: 0.72rem;
+      font-weight: 700;
+      letter-spacing: 1px;
+      text-transform: uppercase;
+      padding: 4px 12px;
+      border-radius: 99px;
+      margin-bottom: 14px;
+    }
+
+    .result-name {
+      font-size: 1.65rem;
+      font-weight: 800;
+      color: var(--green);
+      margin-bottom: 4px;
+    }
+
+    .result-cuisine {
+      font-size: 0.9rem;
+      color: var(--muted);
+      margin-bottom: 16px;
+    }
+
+    .result-desc {
+      font-size: 0.95rem;
+      line-height: 1.6;
+      color: #333;
+      margin-bottom: 20px;
+    }
+
+    .result-meta {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 20px;
+    }
+
+    .meta-pill {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      background: #f4f4f4;
+      padding: 5px 12px;
+      border-radius: 99px;
+      font-size: 0.82rem;
+      color: #444;
+    }
+
+    .btn-maps {
+      display: block;
+      text-align: center;
+      background: #4285F4;
+      color: #fff;
+      padding: 12px;
+      border-radius: 10px;
+      text-decoration: none;
+      font-weight: 700;
+      font-size: 0.92rem;
+      transition: background 0.15s;
+    }
+
+    .btn-maps:hover { background: #3367d6; }
+
+    .result-card + .result-card {
+      margin-top: 14px;
+    }
+
+    .result-tag.rank2 { background: var(--green); }
+    .result-tag.rank3 { background: #888; }
+  </style>
+</head>
+<body>
+
+<!-- ── Welcome ── -->
+<div id="screen-welcome" class="screen active">
+  <div class="logo">🌴</div>
+  <h1>Find Your Perfect<br>UM-Area Restaurant</h1>
+  <p class="subtitle">Answer 3 quick questions and we'll pick the best spot for you near the University of Miami.</p>
+  <button class="btn btn-primary" onclick="startQuiz()">Let's Go &rarr;</button>
+</div>
+
+<!-- ── Q1 ── -->
+<div id="screen-q1" class="screen">
+  <div class="progress-wrap">
+    <div class="progress-label"><span>Question 1 of 3</span><span>33%</span></div>
+    <div class="progress-bar"><div class="progress-fill" style="width:33%"></div></div>
+  </div>
+  <p class="question">What are you craving?</p>
+  <p class="question-hint">Pick whichever sounds best right now.</p>
+  <div class="options">
+    <div class="option" onclick="select('q1','american',this)"><span class="emoji">🍔</span><span class="label">American comfort food</span></div>
+    <div class="option" onclick="select('q1','latin',this)"><span class="emoji">🥘</span><span class="label">Latin / Cuban</span></div>
+    <div class="option" onclick="select('q1','asian',this)"><span class="emoji">🍣</span><span class="label">Asian</span></div>
+    <div class="option" onclick="select('q1','italian',this)"><span class="emoji">🍝</span><span class="label">Italian</span></div>
+    <div class="option" onclick="select('q1','seafood',this)"><span class="emoji">🦞</span><span class="label">Seafood</span></div>
+    <div class="option" onclick="select('q1','any',this)"><span class="emoji">🤷</span><span class="label">Surprise me</span></div>
+  </div>
+  <button class="btn btn-next" id="next1" disabled onclick="goTo('q2')">Next &rarr;</button>
+</div>
+
+<!-- ── Q2 ── -->
+<div id="screen-q2" class="screen">
+  <div class="progress-wrap">
+    <div class="progress-label"><span>Question 2 of 3</span><span>66%</span></div>
+    <div class="progress-bar"><div class="progress-fill" style="width:66%"></div></div>
+  </div>
+  <p class="question">What's your budget?</p>
+  <p class="question-hint">Per person, before drinks.</p>
+  <div class="options">
+    <div class="option" onclick="select('q2','cheap',this)"><span class="emoji">💸</span><span class="label">Cheap — under $15</span></div>
+    <div class="option" onclick="select('q2','moderate',this)"><span class="emoji">💵</span><span class="label">Mid-range — $15–35</span></div>
+    <div class="option" onclick="select('q2','splurge',this)"><span class="emoji">💳</span><span class="label">Splurge — $35+</span></div>
+  </div>
+  <button class="btn btn-next" id="next2" disabled onclick="goTo('q3')">Next &rarr;</button>
+</div>
+
+<!-- ── Q3 ── -->
+<div id="screen-q3" class="screen">
+  <div class="progress-wrap">
+    <div class="progress-label"><span>Question 3 of 3</span><span>100%</span></div>
+    <div class="progress-bar"><div class="progress-fill" style="width:100%"></div></div>
+  </div>
+  <p class="question">What's the vibe?</p>
+  <p class="question-hint">How do you want to spend the next hour?</p>
+  <div class="options">
+    <div class="option" onclick="select('q3','casual',this)"><span class="emoji">🏃</span><span class="label">Quick & grab-and-go</span></div>
+    <div class="option" onclick="select('q3','sit-down',this)"><span class="emoji">🍽️</span><span class="label">Sit down & relax</span></div>
+    <div class="option" onclick="select('q3','lively',this)"><span class="emoji">🍺</span><span class="label">Lively bar / social scene</span></div>
+  </div>
+  <button class="btn btn-next" id="next3" disabled onclick="showResult()">Find My Restaurant &rarr;</button>
+</div>
+
+<!-- ── Loading ── -->
+<div id="screen-loading" class="screen">
+  <div class="spinner"></div>
+  <p class="loading-text">Scouting the best spots near campus…</p>
+</div>
+
+<!-- ── Result ── -->
+<div id="screen-result" class="screen">
+  <div id="results-wrap" style="width:100%"></div>
+  <button class="btn btn-restart" onclick="restart()" style="margin-top:20px">&#8635; Try Again</button>
+</div>
+
+<script>
+  const answers = {};
+
+  const restaurants = [
+    {
+      name: "Titanic Brewery & Restaurant",
+      cuisine: "American Pub Food & Craft Beer",
+      address: "5813 Ponce de Leon Blvd, Coral Gables",
+      distance: "0.3 mi from campus",
+      price: "$$",
+      priceNote: "$12–28 / person",
+      description: "A U Miami institution right across from campus. Craft beers brewed on-site, solid burgers, wings, and a crowd that's always lively. Ideal for a post-class hangout with friends.",
+      maps: "https://www.google.com/maps/search/?api=1&query=Titanic+Brewery+Coral+Gables+FL",
+      tags: { cuisine: ["american"], budget: ["moderate"], vibe: ["lively", "sit-down"] }
+    },
+    {
+      name: "Matsuri",
+      cuisine: "Japanese / Sushi",
+      address: "5759 Bird Rd, Miami",
+      distance: "1.2 mi from campus",
+      price: "$$",
+      priceNote: "$15–30 / person",
+      description: "A beloved neighborhood sushi spot with generous portions and consistently fresh fish. The bento lunch boxes are a steal. Cozy, no-fuss, and reliable.",
+      maps: "https://www.google.com/maps/search/?api=1&query=Matsuri+5759+Bird+Rd+Miami",
+      tags: { cuisine: ["asian"], budget: ["moderate"], vibe: ["sit-down", "casual"] }
+    },
+    {
+      name: "My Ceviche",
+      cuisine: "Peruvian Seafood",
+      address: "5990 SW 57th Ave, South Miami",
+      distance: "1.5 mi from campus",
+      price: "$",
+      priceNote: "$10–16 / person",
+      description: "Build-your-own ceviche bowls and rice plates made with fresh, citrusy ingredients. Fast, healthy, and totally satisfying — great for a quick lunch between classes.",
+      maps: "https://www.google.com/maps/search/?api=1&query=My+Ceviche+South+Miami",
+      tags: { cuisine: ["seafood", "latin"], budget: ["cheap"], vibe: ["casual"] }
+    },
+    {
+      name: "Sergio's Cuban Cuisine",
+      cuisine: "Cuban",
+      address: "3252 Coral Way, Miami",
+      distance: "2 mi from campus",
+      price: "$",
+      priceNote: "$8–16 / person",
+      description: "Classic Cuban comfort food done right — ropa vieja, Cuban sandwiches, platanos, and the best café con leche around. Open late and always welcoming.",
+      maps: "https://www.google.com/maps/search/?api=1&query=Sergio%27s+Cuban+Cuisine+Coral+Way+Miami",
+      tags: { cuisine: ["latin"], budget: ["cheap"], vibe: ["casual", "sit-down"] }
+    },
+    {
+      name: "Bulla Gastrobar",
+      cuisine: "Spanish Tapas & Cocktails",
+      address: "2500 Ponce de Leon Blvd, Coral Gables",
+      distance: "1 mi from campus",
+      price: "$$",
+      priceNote: "$20–35 / person",
+      description: "Trendy Spanish tapas bar with a buzzing social scene, inventive cocktails, and shareable plates like patatas bravas and jamón croquetas. Perfect for groups.",
+      maps: "https://www.google.com/maps/search/?api=1&query=Bulla+Gastrobar+Coral+Gables",
+      tags: { cuisine: ["latin", "american"], budget: ["moderate"], vibe: ["lively"] }
+    },
+    {
+      name: "Ghee Indian Kitchen",
+      cuisine: "Modern Indian",
+      address: "180 Aragon Ave, Coral Gables",
+      distance: "1.5 mi from campus",
+      price: "$$$",
+      priceNote: "$35–55 / person",
+      description: "Upscale modern Indian cuisine from a James Beard Award-nominated chef. Bold, complex flavors with beautiful presentation — a memorable special-occasion meal.",
+      maps: "https://www.google.com/maps/search/?api=1&query=Ghee+Indian+Kitchen+Coral+Gables",
+      tags: { cuisine: ["asian"], budget: ["splurge"], vibe: ["sit-down"] }
+    },
+    {
+      name: "Ariete",
+      cuisine: "American / Latin Fusion",
+      address: "3540 Main Hwy, Coconut Grove",
+      distance: "1.8 mi from campus",
+      price: "$$$",
+      priceNote: "$40–65 / person",
+      description: "Consistently one of Miami's best neighborhood restaurants. Chef Michael Beltran weaves Cuban heritage into bold American plates — the whole menu deserves attention.",
+      maps: "https://www.google.com/maps/search/?api=1&query=Ariete+Coconut+Grove+Miami",
+      tags: { cuisine: ["american", "latin"], budget: ["splurge"], vibe: ["sit-down"] }
+    },
+    {
+      name: "Le Bouchon du Grove",
+      cuisine: "French Bistro",
+      address: "3430 Main Hwy, Coconut Grove",
+      distance: "1.8 mi from campus",
+      price: "$$$",
+      priceNote: "$35–55 / person",
+      description: "Charming French bistro with a gorgeous outdoor patio in Coconut Grove. Steak frites, croque monsieur, duck confit, and a lovely wine list make it a romantic go-to.",
+      maps: "https://www.google.com/maps/search/?api=1&query=Le+Bouchon+du+Grove+Coconut+Grove",
+      tags: { cuisine: ["italian"], budget: ["splurge"], vibe: ["sit-down"] }
+    },
+    {
+      name: "Trattoria Sole",
+      cuisine: "Italian",
+      address: "278 Miracle Mile, Coral Gables",
+      distance: "1.2 mi from campus",
+      price: "$$",
+      priceNote: "$18–32 / person",
+      description: "Warm, reliable Italian on Miracle Mile with handmade pastas, wood-fired pizzas, and a cozy, candlelit dining room that feels like a true neighbourhood trattoria.",
+      maps: "https://www.google.com/maps/search/?api=1&query=Trattoria+Sole+Miracle+Mile+Coral+Gables",
+      tags: { cuisine: ["italian"], budget: ["moderate"], vibe: ["sit-down"] }
+    },
+    {
+      name: "Shake Shack",
+      cuisine: "Burgers & Shakes",
+      address: "5701 Sunset Dr, South Miami",
+      distance: "1.3 mi from campus",
+      price: "$",
+      priceNote: "$10–15 / person",
+      description: "Premium fast-casual burgers, crinkle-cut fries, and thick shakes. Quick, satisfying, and always consistent — the ShackBurger never disappoints.",
+      maps: "https://www.google.com/maps/search/?api=1&query=Shake+Shack+Sunset+Place+South+Miami",
+      tags: { cuisine: ["american"], budget: ["cheap"], vibe: ["casual"] }
+    },
+    {
+      name: "Flanigan's Seafood Bar & Grill",
+      cuisine: "Seafood & American",
+      address: "8375 S Dixie Hwy, Miami",
+      distance: "2 mi from campus",
+      price: "$$",
+      priceNote: "$16–30 / person",
+      description: "A Miami institution since 1959. Famous for baby back ribs, stone crab claws in season, and a rowdy, no-fuss atmosphere that feels authentically Miami.",
+      maps: "https://www.google.com/maps/search/?api=1&query=Flanigan%27s+S+Dixie+Hwy+Miami",
+      tags: { cuisine: ["seafood", "american"], budget: ["moderate"], vibe: ["lively", "sit-down"] }
+    },
+    {
+      name: "Peacock Garden Cafe",
+      cuisine: "American / Eclectic",
+      address: "2889 McFarlane Rd, Coconut Grove",
+      distance: "2 mi from campus",
+      price: "$$",
+      priceNote: "$14–28 / person",
+      description: "A beautiful, lush outdoor garden restaurant in the heart of Coconut Grove. Eclectic American menu with great brunch options and a relaxed, open-air atmosphere.",
+      maps: "https://www.google.com/maps/search/?api=1&query=Peacock+Garden+Cafe+Coconut+Grove",
+      tags: { cuisine: ["american"], budget: ["moderate"], vibe: ["sit-down"] }
+    },
+    {
+      name: "Pho 78",
+      cuisine: "Vietnamese",
+      address: "9100 SW 72nd Pl, South Miami",
+      distance: "2 mi from campus",
+      price: "$",
+      priceNote: "$10–15 / person",
+      description: "Steaming bowls of rich, fragrant pho and crispy spring rolls at unbeatable prices. A South Miami hidden gem — grab a large pho and thank yourself later.",
+      maps: "https://www.google.com/maps/search/?api=1&query=Pho+78+South+Miami",
+      tags: { cuisine: ["asian"], budget: ["cheap"], vibe: ["casual"] }
+    }
+  ];
+
+  function select(q, value, el) {
+    document.querySelectorAll(`#screen-${q} .option`).forEach(o => o.classList.remove('selected'));
+    el.classList.add('selected');
+    answers[q] = value;
+    const btn = document.getElementById('next' + q.slice(1));
+    if (btn) btn.disabled = false;
+  }
+
+  function startQuiz() { goTo('q1'); }
+
+  function goTo(screen) {
+    document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+    document.getElementById('screen-' + screen).classList.add('active');
+  }
+
+  function showResult() {
+    goTo('loading');
+    setTimeout(() => {
+      const scored = restaurants.map(r => {
+        let score = 0;
+        const cuisine = answers.q1;
+        const budget  = answers.q2;
+        const vibe    = answers.q3;
+
+        if (cuisine === 'any' || r.tags.cuisine.includes(cuisine)) score += 3;
+        if (r.tags.budget.includes(budget))  score += 3;
+        if (r.tags.vibe.includes(vibe))      score += 2;
+
+        // proximity tie-breaker: closer is better (rough sort by distance string)
+        score += (3 - parseFloat(r.distance)) * 0.1;
+
+        return { ...r, score };
+      }).sort((a, b) => b.score - a.score);
+
+      const labels = ['Best Match', '#2 Pick', '#3 Pick'];
+      const tagClasses = ['', 'rank2', 'rank3'];
+
+      const wrap = document.getElementById('results-wrap');
+      wrap.innerHTML = scored.slice(0, 3).map((r, i) => `
+        <div class="result-card">
+          <div class="result-tag ${tagClasses[i]}">${labels[i]}</div>
+          <div class="result-name">${r.name}</div>
+          <div class="result-cuisine">${r.cuisine}</div>
+          <p class="result-desc">${r.description}</p>
+          <div class="result-meta">
+            <span class="meta-pill">📍 ${r.distance}</span>
+            <span class="meta-pill">💰 ${r.price} &nbsp; ${r.priceNote}</span>
+            <span class="meta-pill">🗺️ ${r.address}</span>
+          </div>
+          <a class="btn-maps" href="${r.maps}" target="_blank" rel="noopener">
+            Open in Google Maps &rarr;
+          </a>
+        </div>
+      `).join('');
+
+      goTo('result');
+    }, 1600);
+  }
+
+  function restart() {
+    answers.q1 = answers.q2 = answers.q3 = null;
+    document.querySelectorAll('.option').forEach(o => o.classList.remove('selected'));
+    ['next1','next2','next3'].forEach(id => document.getElementById(id).disabled = true);
+    goTo('welcome');
+  }
+</script>
+</body>
+</html>
